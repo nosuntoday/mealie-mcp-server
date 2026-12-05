@@ -20,6 +20,9 @@ resolve recipe slugs, organizer IDs, and list IDs before making changes.
 
 ## Recipe Management
 
+- “Replace the recipe notes with one note titled Resting, with the text Leave covered for ten minutes.”
+- “Clear all notes on the recipe.”
+
 ### Finding Recipes
 
 ```text

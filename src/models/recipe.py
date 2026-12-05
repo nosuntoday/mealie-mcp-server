@@ -1,4 +1,5 @@
 from typing import Annotated, Any, Dict, List, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
@@ -287,12 +288,18 @@ class RecipeIngredientInput(BaseModel):
     )
 
 
+class RecipeNoteInput(BaseModel):
+    title: str
+    text: str
+    referenceId: Optional[UUID] = None
+
+
 class RecipeInstructionInput(BaseModel):
     """Structured preparation step accepted by the create/update recipe tools.
 
     Pass a plain string instead of this object for a step that has no title
-    and no ingredient links. Copy id and noteReferences from get_recipe to
-    preserve existing step and note links when replacing the collection.
+    and no ingredient links. Copy noteReferences to retain note links. Supplied step IDs are forwarded,
+    but Mealie 3.31.0 regenerates them on save.
     """
 
     durationSeconds: StepDuration = Field(

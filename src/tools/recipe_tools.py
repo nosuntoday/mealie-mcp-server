@@ -19,6 +19,7 @@ from models.recipe import (
     RecipeIngredientInput,
     RecipeInstruction,
     RecipeInstructionInput,
+    RecipeNoteInput,
     RecipeNutrition,
     RecipeSettingsInput,
 )
@@ -118,6 +119,7 @@ def _recipe_changes(
     *,
     ingredients: Optional[List[Union[str, RecipeIngredientInput]]] = None,
     instructions: Optional[List[Union[str, RecipeInstructionInput]]] = None,
+    notes: Optional[List[RecipeNoteInput]] = None,
     tags: Optional[List[OrganizerRef]] = None,
     tools: Optional[List[OrganizerRef]] = None,
     nutrition: Optional[RecipeNutrition] = None,
@@ -176,6 +178,8 @@ def _recipe_changes(
             }
             for i in built_instructions
         ]
+    if notes is not None:
+        changes["notes"] = [note.model_dump(mode="json", exclude_none=True) for note in notes]
     if tags is not None:
         changes["tags"] = [_organizer_payload(t) for t in tags]
     if tools is not None:
@@ -405,6 +409,7 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
         image_url: Optional[str] = None,
         ingredients: Optional[List[Union[str, RecipeIngredientInput]]] = None,
         instructions: Optional[List[Union[str, RecipeInstructionInput]]] = None,
+        notes: Optional[List[RecipeNoteInput]] = None,
         tags: Optional[List[OrganizerRef]] = None,
         tools: Optional[List[OrganizerRef]] = None,
         nutrition: Optional[RecipeNutrition] = None,
@@ -442,6 +447,8 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
             servings: Number of servings (numeric).
             image_url: URL of an image to scrape and set as the recipe image.
             ingredients: Ingredient strings and/or structured ingredient objects.
+            notes: Replaces all recipe notes (title and text). An empty list clears them.
+                Omit or pass null to keep defaults. Copy referenceId to retain step links.
             instructions: Instruction strings and/or structured instruction objects.
             tags: Existing Mealie tags (id+name) to assign; look up with get_tags.
             tools: Existing Mealie tools (id+name) to assign; look up with get_tools.
@@ -469,6 +476,7 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 servings=servings,
                 ingredients=ingredients,
                 instructions=instructions,
+                notes=notes,
                 tags=tags,
                 tools=tools,
                 nutrition=nutrition,
@@ -501,13 +509,15 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
         settings: Optional[RecipeSettingsInput] = None,
         ingredients: Optional[List[Union[str, RecipeIngredientInput]]] = None,
         instructions: Optional[List[Union[str, RecipeInstructionInput]]] = None,
+        notes: Optional[List[RecipeNoteInput]] = None,
     ) -> Dict[str, Any]:
         """Partially update a recipe (only updates provided fields).
 
         Omitted or null fields are unchanged. Provided ingredient/instruction
         lists replace those fields; empty lists clear them. Content changes use
         a read-merge-write to preserve other recipe fields; metadata-only changes
-        use PATCH. Setting total_time, prep_time, or perform_time clears the
+        use PATCH. Mealie 3.31.0 regenerates step IDs on PUT and PATCH, even
+        when supplied IDs are forwarded or only the description changes. Setting total_time, prep_time, or perform_time clears the
         corresponding structured duration in Mealie 3.29 and later.
 
         Args:
@@ -534,6 +544,8 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 not reliably preserve toggles left out of a settings PATCH.
             ingredients: Ingredient strings and/or structured objects, as in
                 create_recipe. Replaces the ingredient list when provided.
+            notes: Replaces all recipe notes (title and text). An empty list clears them.
+                Omit or pass null to keep existing notes. Copy referenceId to retain step links.
             instructions: Step strings and/or structured objects, as in
                 create_recipe. Replaces the instruction list when provided.
 
@@ -557,10 +569,11 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 settings=settings,
                 ingredients=ingredients,
                 instructions=instructions,
+                notes=notes,
             )
             if not recipe_data:
                 raise ValueError("At least one field must be provided to update")
-            if ingredients is not None or instructions is not None:
+            if ingredients is not None or instructions is not None or notes is not None:
                 current = mealie.get_recipe(slug)
                 return mealie.update_recipe(slug, _compose_recipe(current, recipe_data))
             if settings is not None:

@@ -24,7 +24,7 @@ async def test_recipe_creation_tool_schema_is_consolidated(server):
     assert set(schema["properties"]) == {
         "name", "description", "org_url", "total_time", "prep_time", "cook_time",
         "perform_time", "recipe_yield", "servings", "image_url", "ingredients",
-        "instructions", "tags", "tools", "nutrition", "settings",
+        "instructions", "notes", "tags", "tools", "nutrition", "settings",
     }
 
 
@@ -704,3 +704,16 @@ def test_recipe_api_upload_logs_exclude_filenames_and_identifiers(fetcher, caplo
     fetcher.upload_recipe_asset("private-slug", b"private-content", "private-file.pdf")
     for private in ("private-slug", "private-content", "private-file"):
         assert private not in caplog.text
+
+@pytest.mark.parametrize("tool", ["create_recipe", "update_recipe"])
+@pytest.mark.parametrize("notes", [[], [{"title": "Tip", "text": "Rest"}]])
+async def test_note_replacement(invoke, fetcher, tool, notes):
+    args = {"name": "Sample"} if tool == "create_recipe" else {"slug": "test-recipe"}
+    await invoke(tool, **args, notes=notes)
+    assert fetcher.last("PUT", "/api/recipes/")["json"]["notes"] == notes
+
+
+async def test_invalid_note_before_creation(invoke, fetcher):
+    with pytest.raises(ToolError):
+        await invoke("create_recipe", name="Sample", notes=[{"title": "Missing text"}])
+    assert not fetcher.requests

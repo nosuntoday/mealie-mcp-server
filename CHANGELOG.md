@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## Unreleased
+
+- Create, replace and clear recipe notes. Document step ID regeneration in Mealie 3.31.0.
+
 ## 0.2.1 — 2026-11-01
 
 - Document the maintained fork's release policy: current-source checks, regression tests, independent review, accurate compatibility evidence and synchronized documentation.
