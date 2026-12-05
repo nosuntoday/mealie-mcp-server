@@ -115,6 +115,12 @@ def _require_text(value: str, label: str) -> None:
         raise ValueError(f"{label} cannot be empty")
 
 
+def _note_payload(note: RecipeNoteInput) -> Dict[str, str]:
+    """Serialize a note, rejecting an empty body before any request."""
+    _require_text(note.text, "Note text")
+    return note.model_dump(mode="json", exclude_none=True)
+
+
 def _recipe_changes(
     *,
     ingredients: Optional[List[Union[str, RecipeIngredientInput]]] = None,
@@ -179,7 +185,7 @@ def _recipe_changes(
             for i in built_instructions
         ]
     if notes is not None:
-        changes["notes"] = [note.model_dump(mode="json", exclude_none=True) for note in notes]
+        changes["notes"] = [_note_payload(note) for note in notes]
     if tags is not None:
         changes["tags"] = [_organizer_payload(t) for t in tags]
     if tools is not None:
@@ -196,6 +202,15 @@ def _compose_recipe(current: Dict[str, Any], changes: Dict[str, Any]) -> Dict[st
     recipe = deepcopy(current)
     recipe.setdefault("nutrition", {})
     recipe.update(deepcopy(changes))
+    if "notes" in changes:
+        previous_ids = {note.get("referenceId") for note in current.get("notes") or []}
+        kept_ids = {note.get("referenceId") for note in changes["notes"]}
+        removed_ids = previous_ids - kept_ids - {None}
+        for step in recipe.get("recipeInstructions") or []:
+            if removed_ids and step.get("noteReferences"):
+                step["noteReferences"] = [
+                    link for link in step["noteReferences"] if link.get("referenceId") not in removed_ids
+                ]
     if "settings" in changes:
         recipe["settings"] = {
             **deepcopy(current.get("settings") or {}),
@@ -545,9 +560,9 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 not reliably preserve toggles left out of a settings PATCH.
             ingredients: Ingredient strings and/or structured objects, as in
                 create_recipe. Replaces the ingredient list when provided.
-            notes: Replaces all recipe notes (title and text). An empty list clears them.
+            notes: Replaces all recipe notes (text and optional title). An empty list clears them.
                 Omit or pass null to keep existing notes. Copy referenceId to retain step links.
-                Mealie 3.31.0 removes step links to notes you remove.
+                Step links to removed notes are cleared. Use add_recipe_note to append one note.
             instructions: Step strings and/or structured objects, as in
                 create_recipe. Replaces the instruction list when provided.
 
@@ -588,6 +603,35 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 }
 
             return mealie.patch_recipe(slug, recipe_data)
+
+    @mcp.tool(
+        annotations=ToolAnnotations(
+            readOnlyHint=False,
+            destructiveHint=False,
+            idempotentHint=False,
+            openWorldHint=False,
+        )
+    )
+    def add_recipe_note(slug: str, text: str, title: str = "") -> Dict[str, Any]:
+        """Append one note to a recipe, keeping its existing notes.
+
+        Use for adding a tip, substitution, or storage advice without having to
+        resend the other notes. To edit, reorder, or delete notes, pass the
+        complete list to update_recipe instead.
+
+        Args:
+            slug: The unique text identifier for the recipe.
+            text: The note body. Markdown is rendered by Mealie.
+            title: Optional heading for the note, e.g. "Storage".
+
+        Returns:
+            Dict[str, Any]: The updated recipe details.
+        """
+        with tool_error_boundary("Error adding recipe note"):
+            _require_text(slug, "Recipe slug")
+            note = _note_payload(RecipeNoteInput(title=title, text=text))
+            current = mealie.get_recipe(slug).get("notes") or []
+            return mealie.patch_recipe(slug, {"notes": [*current, note]})
 
     @mcp.tool(
         annotations=ToolAnnotations(

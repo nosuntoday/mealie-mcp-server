@@ -226,6 +226,7 @@ See [Usage Examples](USAGE_EXAMPLES.md) for detailed workflows and troubleshooti
 - `import_recipe_from_url` - Import a recipe from a web page
 - `update_recipe` - Update content or metadata, including nutrition and display
   settings; omitted fields are preserved, and empty lists clear content
+- `add_recipe_note` - Append one note while preserving existing notes and their links
 - `duplicate_recipe` - Clone a recipe
 - `mark_recipe_last_made` - Update last made timestamp
 - `set_recipe_image_from_url` - Set image from URL
@@ -305,7 +306,7 @@ See [Usage Examples](USAGE_EXAMPLES.md) for detailed workflows and troubleshooti
 - `delete_mealplan` - Delete an entry
 - `get_todays_mealplan` - Get today's meals
 
-**Total: 59 tools**
+**Total: 60 tools**
 
 With `MEALIE_ENABLE_AI_IMPORT=true`, `import_recipe_with_ai` adds one optional
 recipe operation: **60 total tools, including 11 recipe tools**. It is absent

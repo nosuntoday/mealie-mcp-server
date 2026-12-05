@@ -297,7 +297,7 @@ class StepNoteReferenceInput(BaseModel):
 class RecipeNoteInput(BaseModel):
     """A recipe note. Preserve its referenceId when editing a linked note."""
 
-    title: str
+    title: str = ""
     text: str
     referenceId: Optional[UUID] = None
 

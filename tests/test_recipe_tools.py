@@ -769,3 +769,69 @@ async def test_notes_update_preserves_full_payload(invoke, fetcher):
     await invoke("update_recipe", slug="test-recipe", notes=notes, settings={"showAssets": False})
     assert [r["method"] for r in fetcher.requests] == ["GET", "PUT"]
     assert fetcher.requests[-1]["json"] == expected
+
+
+async def test_add_recipe_note_appends_to_existing(invoke, fetcher):
+    fetcher.recipe["notes"] = [{"title": "Existing", "text": "Keep me"}]
+    result = await invoke(
+        "add_recipe_note", slug="test-recipe", title="Storage", text="Freezes well."
+    )
+    assert [(r["method"], r["url"]) for r in fetcher.requests] == [
+        ("GET", "/api/recipes/test-recipe"),
+        ("PATCH", "/api/recipes/test-recipe"),
+    ]
+    assert fetcher.requests[1]["json"] == {
+        "notes": [
+            {"title": "Existing", "text": "Keep me"},
+            {"title": "Storage", "text": "Freezes well."},
+        ]
+    }
+    assert result["notes"][-1] == {"title": "Storage", "text": "Freezes well."}
+
+
+@pytest.mark.parametrize("existing", [None, []])
+async def test_add_recipe_note_without_existing_notes(invoke, fetcher, existing):
+    fetcher.recipe["notes"] = existing
+    await invoke("add_recipe_note", slug="test-recipe", text="First")
+    assert fetcher.last("PATCH", "/api/recipes/")["json"] == {
+        "notes": [{"title": "", "text": "First"}]
+    }
+
+
+@pytest.mark.parametrize(
+    "arguments", [{"slug": "test-recipe", "text": "  "}, {"slug": " ", "text": "x"}]
+)
+async def test_add_recipe_note_validates_before_requests(invoke, fetcher, arguments):
+    with pytest.raises(ToolError, match="Error adding recipe note"):
+        await invoke("add_recipe_note", **arguments)
+    assert fetcher.requests == []
+
+
+async def test_add_recipe_note_surfaces_fetch_failure(invoke, fetcher):
+    fetcher.fail_on("/api/recipes/test-recipe", 500)
+    with pytest.raises(ToolError, match="Error adding recipe note"):
+        await invoke("add_recipe_note", slug="test-recipe", text="x")
+    assert [r["method"] for r in fetcher.requests] == ["GET"]
+
+
+async def test_add_recipe_note_surfaces_write_failure(invoke, fetcher, monkeypatch):
+    def reject(slug, data):
+        raise MealieApiError(422, "Mealie rejected it")
+
+    monkeypatch.setattr(fetcher, "patch_recipe", reject)
+    with pytest.raises(ToolError, match="HTTP 422"):
+        await invoke("add_recipe_note", slug="test-recipe", text="x")
+
+
+@pytest.mark.parametrize("keep_first", [False, True])
+async def test_removing_linked_notes_updates_step_links(invoke, fetcher, keep_first):
+    ids = [str(uuid.uuid4()), str(uuid.uuid4())]
+    notes = [{"title": "", "text": "Rest", "referenceId": ref} for ref in ids]
+    links = [{"referenceId": ref} for ref in ids]
+    step = {"text": "Wait", "durationSeconds": 60, "noteReferences": links}
+    fetcher.recipe.update(notes=notes, recipeInstructions=[step])
+    keep = int(keep_first)
+    await invoke("update_recipe", slug="test-recipe", notes=notes[:keep])
+    write = fetcher.requests[-1]["json"]
+    assert write["recipeInstructions"] == [{**step, "noteReferences": links[:keep]}]
+    assert write["notes"] == notes[:keep]
