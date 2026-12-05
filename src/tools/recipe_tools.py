@@ -49,7 +49,7 @@ def _build_instruction(
     if isinstance(instruction, str):
         return RecipeInstruction(text=instruction)
     if isinstance(instruction, RecipeInstructionInput):
-        instruction = instruction.model_dump(exclude_unset=True)
+        instruction = instruction.model_dump(mode="json", exclude_unset=True)
     return RecipeInstruction(**instruction)
 
 
@@ -447,8 +447,8 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
             servings: Number of servings (numeric).
             image_url: URL of an image to scrape and set as the recipe image.
             ingredients: Ingredient strings and/or structured ingredient objects.
-            notes: Replaces all recipe notes (title and text). An empty list clears them.
-                Omit or pass null to keep defaults. Copy referenceId to retain step links.
+            notes: Initial recipe notes (title and text). Omit or pass null to keep defaults.
+                An empty list clears defaults. Use a matching UUIDv4 to link a step to a note.
             instructions: Instruction strings and/or structured instruction objects.
             tags: Existing Mealie tags (id+name) to assign; look up with get_tags.
             tools: Existing Mealie tools (id+name) to assign; look up with get_tools.
@@ -513,12 +513,13 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
     ) -> Dict[str, Any]:
         """Partially update a recipe (only updates provided fields).
 
-        Omitted or null fields are unchanged. Provided ingredient/instruction
+        Omitted or null fields are unchanged. Provided ingredient, instruction, and note
         lists replace those fields; empty lists clear them. Content changes use
         a read-merge-write to preserve other recipe fields; metadata-only changes
         use PATCH. Mealie 3.31.0 regenerates step IDs on PUT and PATCH, even
-        when supplied IDs are forwarded or only the description changes. Setting total_time, prep_time, or perform_time clears the
-        corresponding structured duration in Mealie 3.29 and later.
+        when supplied IDs are forwarded or only the description changes.
+        Setting total_time, prep_time, or perform_time clears the corresponding
+        structured duration in Mealie 3.29 and later.
 
         Args:
             slug: The unique text identifier for the recipe to be updated.
@@ -546,6 +547,7 @@ def register_recipe_tools(mcp: FastMCP, mealie: MealieFetcher) -> None:
                 create_recipe. Replaces the ingredient list when provided.
             notes: Replaces all recipe notes (title and text). An empty list clears them.
                 Omit or pass null to keep existing notes. Copy referenceId to retain step links.
+                Mealie 3.31.0 removes step links to notes you remove.
             instructions: Step strings and/or structured objects, as in
                 create_recipe. Replaces the instruction list when provided.
 

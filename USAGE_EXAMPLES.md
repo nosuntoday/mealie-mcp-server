@@ -20,9 +20,6 @@ resolve recipe slugs, organizer IDs, and list IDs before making changes.
 
 ## Recipe Management
 
-- “Replace the recipe notes with one note titled Resting, with the text Leave covered for ten minutes.”
-- “Clear all notes on the recipe.”
-
 ### Finding Recipes
 
 ```text
@@ -102,12 +99,14 @@ And replace its instructions with:
 ```
 
 ```text
+"Replace the soup recipe notes with one note titled Resting, with the text Leave covered for ten minutes."
+"Clear all notes on the soup recipe."
 "Change the meatloaf recipe's description to 'Family favorite comfort food'"
 "Update the yield of the soup recipe to '6 servings'"
 ```
 
 Both content and metadata changes use `update_recipe`. Omitted fields stay
-unchanged; supplied ingredient and instruction lists replace those fields, and
+unchanged; supplied ingredient, instruction, and note lists replace those fields, and
 empty lists clear them.
 
 ### Nutrition and Display Settings

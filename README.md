@@ -222,7 +222,7 @@ See [Usage Examples](USAGE_EXAMPLES.md) for detailed workflows and troubleshooti
 - `get_recipes` - List/search recipes with advanced filtering
 - `get_recipe` - Get complete recipe details, or a summary with `concise=true`
 - `create_recipe` - Create a recipe; only the name is required, with optional
-  ingredients, instructions, metadata, nutrition, and display settings
+  ingredients, instructions, notes, metadata, nutrition, and display settings
 - `import_recipe_from_url` - Import a recipe from a web page
 - `update_recipe` - Update content or metadata, including nutrition and display
   settings; omitted fields are preserved, and empty lists clear content
@@ -331,7 +331,7 @@ client's tool list and update saved calls:
 
 Existing `create_recipe` and `update_recipe` calls remain supported. Recipe
 updates can now combine content and metadata, with omitted or null fields left
-unchanged. Ingredient and instruction lists replace only the provided fields.
+unchanged. Ingredient, instruction, and note lists replace only the provided fields.
 Nutrition remains a whole-object replacement, while settings are merged.
 
 Distinct operations remain separate: single and bulk writes have different

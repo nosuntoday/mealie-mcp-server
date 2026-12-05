@@ -1,7 +1,7 @@
 from typing import Annotated, Any, Dict, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import UUID4, BaseModel, BeforeValidator, ConfigDict, Field
 
 
 def normalize_step_duration(value: Any) -> Any:
@@ -288,7 +288,15 @@ class RecipeIngredientInput(BaseModel):
     )
 
 
+class StepNoteReferenceInput(BaseModel):
+    """Mealie requires UUIDv4 for a step link to a recipe note."""
+
+    referenceId: Optional[UUID4] = None
+
+
 class RecipeNoteInput(BaseModel):
+    """A recipe note. Preserve its referenceId when editing a linked note."""
+
     title: str
     text: str
     referenceId: Optional[UUID] = None
@@ -307,7 +315,7 @@ class RecipeInstructionInput(BaseModel):
         description="Mealie 3.30+: whole seconds for this step; null or zero clears. Copy this field when replacing steps.",
     )
     id: Optional[str] = None
-    noteReferences: Optional[List[IngredientReference]] = None
+    noteReferences: Optional[List[StepNoteReferenceInput]] = None
 
     text: str = Field(description="The instruction text for this step.")
     title: Optional[str] = Field(

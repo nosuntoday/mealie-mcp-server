@@ -274,6 +274,7 @@ async def test_update_recipe_combines_content_and_metadata(
     [
         {},
         {"ingredients": None, "instructions": None, "description": None},
+        {"notes": None},
         {"ingredients": ["2 onions"], "settings": {"showAssets": "invalid"}},
     ],
 )
@@ -717,3 +718,54 @@ async def test_invalid_note_before_creation(invoke, fetcher):
     with pytest.raises(ToolError):
         await invoke("create_recipe", name="Sample", notes=[{"title": "Missing text"}])
     assert not fetcher.requests
+
+
+@pytest.mark.parametrize("tool", ["create_recipe", "update_recipe"])
+@pytest.mark.parametrize("note", [{"text": ""}, {"title": "Tip"}, {"title": "", "text": "", "referenceId": "invalid"}])
+async def test_invalid_notes_make_no_request(invoke, fetcher, tool, note):
+    args = {"name": "Sample"} if tool == "create_recipe" else {"slug": "test-recipe"}
+    with pytest.raises(ToolError):
+        await invoke(tool, **args, notes=[note])
+    assert not fetcher.requests
+
+
+@pytest.mark.parametrize("tool", ["create_recipe", "update_recipe"])
+async def test_step_note_link_requires_uuid4_before_write(invoke, fetcher, tool):
+    args = {"name": "Sample"} if tool == "create_recipe" else {"slug": "test-recipe"}
+    link = {"referenceId": str(uuid.UUID(int=42, version=1))}
+    with pytest.raises(ToolError):
+        await invoke(tool, **args, instructions=[{"text": "Rest", "noteReferences": [link]}])
+    assert not fetcher.requests
+
+
+@pytest.mark.parametrize("notes_arg", [{}, {"notes": None}])
+@pytest.mark.parametrize("operation", ["create", "content", "metadata"])
+async def test_notes_omitted_or_null(invoke, fetcher, notes_arg, operation):
+    notes = [{"title": "Tip", "text": "Rest", "referenceId": str(uuid.uuid4())}]
+    fetcher.recipe["notes"] = deepcopy(notes)
+    if operation == "create":
+        await invoke("create_recipe", name="Sample", **notes_arg)
+    elif operation == "content":
+        await invoke("update_recipe", slug="test-recipe", ingredients=["Test"], **notes_arg)
+    else:
+        await invoke("update_recipe", slug="test-recipe", description="Updated", **notes_arg)
+        assert fetcher.requests[-1]["json"] == {"description": "Updated"}
+        return
+    assert fetcher.last("PUT", "/api/recipes/")["json"]["notes"] == notes
+
+
+async def test_notes_update_preserves_full_payload(invoke, fetcher):
+    ref = str(uuid.uuid4())
+    fetcher.recipe.update({
+        "recipeInstructions": [{"text": "Wait", "id": str(uuid.uuid4()), "durationSeconds": 60,
+                                "noteReferences": [{"referenceId": ref}]}],
+        "recipeIngredient": [{"note": "Test"}], "futureField": [42], "tags": [], "tools": [],
+        "nutrition": {"calories": "10"}, "notes": [{"title": "Old", "text": "", "referenceId": ref}],
+    })
+    notes = [{"title": "New", "text": "Rest", "referenceId": ref}, {"title": "", "text": "Extra"}]
+    expected = deepcopy(fetcher.recipe)
+    expected.update(notes=notes)
+    expected["settings"]["showAssets"] = False
+    await invoke("update_recipe", slug="test-recipe", notes=notes, settings={"showAssets": False})
+    assert [r["method"] for r in fetcher.requests] == ["GET", "PUT"]
+    assert fetcher.requests[-1]["json"] == expected
