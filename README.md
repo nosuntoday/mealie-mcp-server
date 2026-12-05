@@ -217,7 +217,7 @@ See [Usage Examples](USAGE_EXAMPLES.md) for detailed workflows and troubleshooti
 
 ## Available Tools
 
-### Recipe Tools (12 operations)
+### Recipe Tools (11 operations)
 
 - `get_recipes` - List/search recipes with advanced filtering
 - `get_recipe` - Get complete recipe details, or a summary with `concise=true`
@@ -309,7 +309,7 @@ See [Usage Examples](USAGE_EXAMPLES.md) for detailed workflows and troubleshooti
 **Total: 60 tools**
 
 With `MEALIE_ENABLE_AI_IMPORT=true`, `import_recipe_with_ai` adds one optional
-recipe operation: **60 total tools, including 11 recipe tools**. It is absent
+recipe operation: **61 total tools, including 12 recipe tools**. It is absent
 from discovery and cannot be called when disabled.
 
 ### Migrating consolidated tools (breaking change)

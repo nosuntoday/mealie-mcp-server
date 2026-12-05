@@ -772,7 +772,8 @@ async def test_notes_update_preserves_full_payload(invoke, fetcher):
 
 
 async def test_add_recipe_note_appends_to_existing(invoke, fetcher):
-    fetcher.recipe["notes"] = [{"title": "Existing", "text": "Keep me"}]
+    linked_note = {"title": "Existing", "text": "Keep me", "referenceId": str(uuid.uuid4())}
+    fetcher.recipe["notes"] = [deepcopy(linked_note)]
     result = await invoke(
         "add_recipe_note", slug="test-recipe", title="Storage", text="Freezes well."
     )
@@ -782,7 +783,7 @@ async def test_add_recipe_note_appends_to_existing(invoke, fetcher):
     ]
     assert fetcher.requests[1]["json"] == {
         "notes": [
-            {"title": "Existing", "text": "Keep me"},
+            linked_note,
             {"title": "Storage", "text": "Freezes well."},
         ]
     }
